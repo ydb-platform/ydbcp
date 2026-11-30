@@ -337,7 +337,7 @@ func TBWROperationHandler(
 			// Between attempts (never while one is running), stop the retry
 			// chain if the schedule was deleted. A running attempt is left to
 			// finish: its backup stays available on success.
-			betweenAttempts := do == RunNewTb || (do == Skip && lastTbOp != nil && !types.IsActive(lastTbOp))
+			betweenAttempts := do == RunNewTb || (do == Skip && (lastTbOp == nil || !types.IsActive(lastTbOp)))
 			if betweenAttempts && tbwr.ScheduleID != nil {
 				deleted, err := scheduleWasDeleted(ctx, db, *tbwr.ScheduleID)
 				if err != nil {

@@ -1097,11 +1097,13 @@ func TestTBWRHandlerFullCancel(t *testing.T) {
 func TestTBWRHandlerStopsRetriesOfDeletedSchedule(t *testing.T) {
 	for _, tc := range []struct {
 		scheduleStatus string
+		retries        int
 		expectedState  types.OperationState
 		expectedOps    int
 	}{
-		{types.BackupScheduleStateDeleted, types.OperationStateCancelled, 1},
-		{types.BackupScheduleStateActive, types.OperationStateRunning, 2},
+		{types.BackupScheduleStateDeleted, 0, types.OperationStateCancelled, 1},
+		{types.BackupScheduleStateActive, 0, types.OperationStateRunning, 2},
+		{types.BackupScheduleStateDeleted, 1, types.OperationStateCancelled, 1},
 	} {
 		clock := clockwork.NewFakeClockAt(t1.AsTime())
 		metrics.InitializeMockMetricsRegistry(metrics.WithClock(clock))
@@ -1123,8 +1125,11 @@ func TestTBWRHandlerStopsRetriesOfDeletedSchedule(t *testing.T) {
 					CreatedAt: t1,
 				},
 			},
-			ScheduleID:  &scheduleID,
-			RetryConfig: nil,
+			ScheduleID: &scheduleID,
+			Retries:    tc.retries,
+			RetryConfig: &pb.RetryConfig{
+				Retries: &pb.RetryConfig_MaxBackoff{MaxBackoff: durationpb.New(time.Hour)},
+			},
 		}
 
 		ops := []types.Operation{
@@ -1149,6 +1154,7 @@ func TestTBWRHandlerStopsRetriesOfDeletedSchedule(t *testing.T) {
 			queries.NewWriteTableQueryMock,
 			clock,
 			config.Config{
+				OperationProcessor: config.OperationProcessorConfig{MinRetryBackoffSeconds: 60},
 				S3: config.S3Config{
 					IsMock: true,
 				},
