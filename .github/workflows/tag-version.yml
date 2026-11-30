@@ -36,7 +36,7 @@ jobs:
           git fetch --tags --force
 
           # Find latest tag like 0.6.4 (no prefix, no suffix)
-          LAST_TAG="$(git tag -l '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          LAST_TAG="$(git tag -l --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '1p')"
           if [[ -z "${LAST_TAG}" ]]; then
             exit 1
           fi
