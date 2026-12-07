@@ -341,6 +341,7 @@ func ReadOperationFromResultSet(res query.Row) (types.Operation, error) {
 		return &types.TakeBackupWithRetryOperation{
 			TakeBackupOperation: types.TakeBackupOperation{
 				ID:          operationId,
+				BackupID:    StringOrEmpty(backupId),
 				ContainerID: containerId,
 				State:       operationState,
 				Message:     StringOrEmpty(message),

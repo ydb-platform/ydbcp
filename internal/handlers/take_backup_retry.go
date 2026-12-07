@@ -409,6 +409,7 @@ func TBWROperationHandler(
 								zap.String(log_keys.BackupID, backup.ID),
 								zap.String(log_keys.TBOperationID, tb.ID),
 							)
+							tbwr.BackupID = backup.ID
 							tbwr.State = types.OperationStateDone
 							tbwr.Message = "Success"
 							now := clock.Now()
@@ -430,6 +431,7 @@ func TBWROperationHandler(
 							)
 						}
 					} else {
+						tbwr.BackupID = backup.ID
 						xlog.Debug(ctx, "running new TB", zap.String(log_keys.TBOperationID, tb.ID))
 						return withBackupStateAudit(
 							ctx, tbwr, db.ExecuteUpsert(

@@ -300,6 +300,9 @@ func BuildUpdateOperationQuery(operation types.Operation, index int) WriteSingle
 	}
 	if tbwr, ok := operation.(*types.TakeBackupWithRetryOperation); ok {
 		d.AddValueParam("$retries", table_types.Uint32Value(uint32(tbwr.Retries)))
+		if tbwr.BackupID != "" {
+			d.AddValueParam("$backup_id", table_types.StringValueFromString(tbwr.BackupID))
+		}
 	}
 	return d
 }

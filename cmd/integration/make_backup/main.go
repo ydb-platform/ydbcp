@@ -520,6 +520,9 @@ func main() {
 	if tbwr.Status.String() != string(types.OperationStateDone) {
 		log.Panicf("unexpected operation state: %v", tbwr.Status.String())
 	}
+	if tbwr.GetBackupId() != backupPb.GetId() {
+		log.Panicf("TBWR backup ID %q does not match created backup ID %q", tbwr.GetBackupId(), backupPb.GetId())
+	}
 	if tbwr.UpdatedAt == nil || !tbwr.UpdatedAt.AsTime().Equal(tbwr.Audit.CompletedAt.AsTime()) {
 		log.Panicf("unexpected operation updatedAt/completedAt: %v, %v", tbwr.UpdatedAt, tbwr.Audit.CompletedAt)
 	}

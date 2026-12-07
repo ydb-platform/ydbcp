@@ -726,6 +726,8 @@ func TestTBWRHandlerAlwaysRunOnce(t *testing.T) {
 	assert.NotNil(t, tb)
 	assert.Equal(t, types.OperationStateRunning, tb.State)
 	assert.Equal(t, t1, tb.Audit.CreatedAt)
+	assert.NotEmpty(t, tbwr.BackupID)
+	assert.Equal(t, tb.BackupID, tbwr.BackupID)
 }
 
 func TestTBWRHandlerEmptyDatabase(t *testing.T) {
@@ -806,6 +808,7 @@ func TestTBWRHandlerEmptyDatabase(t *testing.T) {
 	assert.Empty(t, err)
 	assert.Equal(t, 1, len(backups))
 	assert.Equal(t, types.BackupStateAvailable, backups[0].Status)
+	assert.Equal(t, backups[0].ID, tbwr.BackupID)
 	assert.Equal(t, tbwr.ScheduleID, backups[0].ScheduleID)
 	assert.Equal(t, tbwr.ID, *tb.ParentOperationID)
 
