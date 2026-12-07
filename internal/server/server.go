@@ -15,20 +15,35 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 type Server interface {
-	GRPCServer() *grpc.Server
+	GRPCServer() grpc.ServiceRegistrar
 	Start(context.Context, *sync.WaitGroup) error
 }
 
 type ServerImpl struct {
-	addr   string
-	server *grpc.Server
+	addr              string
+	server            *grpc.Server
+	protoPackageAlias string
 }
 
-func (s *ServerImpl) GRPCServer() *grpc.Server {
-	return s.server
+func (s *ServerImpl) GRPCServer() grpc.ServiceRegistrar {
+	return s
+}
+
+func (s *ServerImpl) RegisterService(desc *grpc.ServiceDesc, impl any) {
+	s.server.RegisterService(desc, impl)
+	if s.protoPackageAlias == "" {
+		return
+	}
+	serviceName := protoreflect.FullName(desc.ServiceName).Name()
+	alias := *desc
+	alias.ServiceName = s.protoPackageAlias + "." + string(serviceName)
+	if alias.ServiceName != desc.ServiceName {
+		s.server.RegisterService(&alias, impl)
+	}
 }
 
 func (s *ServerImpl) Start(ctx context.Context, wg *sync.WaitGroup) error {
@@ -69,7 +84,8 @@ func NewServer(cfg *config.GRPCServerConfig, provider auth.AuthProvider) (*Serve
 	server := grpc.NewServer(opts...)
 	reflection.Register(server)
 	return &ServerImpl{
-		addr:   fmt.Sprintf("%s:%d", cfg.BindAddress, cfg.BindPort),
-		server: server,
+		addr:              fmt.Sprintf("%s:%d", cfg.BindAddress, cfg.BindPort),
+		server:            server,
+		protoPackageAlias: cfg.ProtoPackageAlias,
 	}, nil
 }
