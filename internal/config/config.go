@@ -108,6 +108,7 @@ type GRPCServerConfig struct {
 	BindPort           uint16 `yaml:"bind_port" default:"2135"`
 	TLSCertificatePath string `yaml:"tls_certificate_path"`
 	TLSKeyPath         string `yaml:"tls_key_path"`
+	ProtoPackageAlias  string `yaml:"proto_package_alias"`
 }
 
 type MetricsServerConfig struct {
