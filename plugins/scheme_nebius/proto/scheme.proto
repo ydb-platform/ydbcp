@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package NKikimrClient;
+
+option go_package = "ydbcp/plugins/scheme_nebius/proto;pb";
+
+// Wire-compatible subset of ydb/core/protos/{grpc,msgbus,flat_scheme_op}.proto.
+// Keep the RPC name and field numbers in sync with YDB.
+service TGRpcServer {
+  rpc SchemeDescribe(TSchemeDescribe) returns (TResponse);
+}
+
+message TSchemeDescribe {
+  string path = 1;
+}
+
+message TResponse {
+  uint32 status = 1;
+  string error_reason = 400;
+  TPathDescription path_description = 600;
+}
+
+message TPathDescription {
+  repeated TUserAttribute user_attributes = 16;
+}
+
+message TUserAttribute {
+  string key = 1;
+  string value = 2;
+}

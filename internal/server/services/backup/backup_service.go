@@ -21,9 +21,10 @@ import (
 	"ydbcp/internal/util/xlog"
 	ap "ydbcp/pkg/plugins/auth"
 	kp "ydbcp/pkg/plugins/kms"
-	pb "github.com/ydb-platform/ydbcp/pkg/proto/ydbcp/v1alpha1"
+	sp "ydbcp/pkg/plugins/scheme"
 
 	"github.com/jonboulle/clockwork"
+	pb "github.com/ydb-platform/ydbcp/pkg/proto/ydbcp/v1alpha1"
 	"google.golang.org/protobuf/proto"
 
 	table_types "github.com/ydb-platform/ydb-go-sdk/v3/table/types"
@@ -41,6 +42,7 @@ type BackupService struct {
 	s3                     config.S3Config
 	auth                   ap.AuthProvider
 	kms                    kp.KmsProvider
+	scheme                 sp.SchemeProvider
 	allowedEndpointDomains []string
 	allowInsecureEndpoint  bool
 	clock                  clockwork.Clock
@@ -338,17 +340,27 @@ func (s *BackupService) MakeRestore(ctx context.Context, req *pb.MakeRestoreRequ
 	}
 	backup := backups[0]
 	ctx = backup.SetLogFields(ctx)
+	containerID, err := s.scheme.GetDatabaseContainerID(ctx, req.DatabaseName)
+	if err != nil {
+		xlog.Error(ctx, "can't resolve database container ID", zap.Error(err))
+		s.IncApiCallsCounter(methodName, codes.Internal)
+		return nil, status.Error(codes.Internal, "can't resolve database container ID")
+	}
+	if containerID == "" {
+		// The dummy provider leaves container selection to the caller.
+		containerID = req.ContainerId
+	}
 	audit.SetAuditFieldsForRequest(
-		ctx, &audit.AuditFields{ContainerID: req.ContainerId, Database: req.DatabaseName},
+		ctx, &audit.AuditFields{ContainerID: containerID, Database: req.DatabaseName},
 	)
 	subject, err := auth.CheckAuth(
-		ctx, s.auth, auth.PermissionBackupRestore, req.ContainerId, "",
+		ctx, s.auth, auth.PermissionBackupRestore, containerID, "",
 	)
 	if err != nil {
 		s.IncApiCallsCounter(methodName, status.Code(err))
 		return nil, err
 	}
-	if backup.ContainerID != req.ContainerId {
+	if backup.ContainerID != containerID {
 		_, err = auth.CheckAuth(
 			ctx, s.auth, auth.PermissionBackupGet, backup.ContainerID, "",
 		) // TODO: check access to backup as resource
@@ -395,7 +407,7 @@ func (s *BackupService) MakeRestore(ctx context.Context, req *pb.MakeRestoreRequ
 	}
 	ctx = xlog.With(ctx, zap.String(log_keys.ClientDSN, dsn))
 	defer func() {
-		err := clientDriver.Close(ctx)
+		err := s.clientConn.Close(ctx, clientDriver)
 		if err != nil {
 			xlog.Error(ctx, "failed to close client driver", zap.Error(err))
 		}
@@ -485,7 +497,7 @@ func (s *BackupService) MakeRestore(ctx context.Context, req *pb.MakeRestoreRequ
 
 	now := timestamppb.Now()
 	op := &types.RestoreBackupOperation{
-		ContainerID: req.ContainerId,
+		ContainerID: containerID,
 		BackupId:    backupID,
 		State:       types.OperationStateRunning,
 		YdbConnectionParams: types.YdbConnectionParams{
@@ -712,6 +724,7 @@ func NewBackupService(
 	s3Connector s3connector.S3Connector,
 	auth ap.AuthProvider,
 	kms kp.KmsProvider,
+	scheme sp.SchemeProvider,
 	config config.Config,
 ) *BackupService {
 	return &BackupService{
@@ -721,6 +734,7 @@ func NewBackupService(
 		s3:                     config.S3,
 		auth:                   auth,
 		kms:                    kms,
+		scheme:                 scheme,
 		allowedEndpointDomains: config.ClientConnection.AllowedEndpointDomains,
 		allowInsecureEndpoint:  config.ClientConnection.AllowInsecureEndpoint,
 		clock:                  clockwork.NewRealClock(),
