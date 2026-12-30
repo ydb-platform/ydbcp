@@ -21,6 +21,7 @@ import (
 	"ydbcp/internal/kms"
 	"ydbcp/internal/metrics"
 	"ydbcp/internal/processor"
+	"ydbcp/internal/scheme"
 	"ydbcp/internal/server"
 	"ydbcp/internal/server/services/backup"
 	"ydbcp/internal/server/services/backup_schedule"
@@ -34,6 +35,7 @@ import (
 	"ydbcp/internal/watchers/ttl_watcher"
 	ap "ydbcp/pkg/plugins/auth"
 	kp "ydbcp/pkg/plugins/kms"
+	sp "ydbcp/pkg/plugins/scheme"
 
 	"github.com/ydb-platform/ydb-go-sdk/v3/log"
 
@@ -136,6 +138,23 @@ func main() {
 	}()
 	xlog.Info(ctx, "Initialized KmsProvider")
 
+	var schemeProvider sp.SchemeProvider
+	if len(configInstance.Scheme.PluginPath) == 0 {
+		schemeProvider, err = scheme.NewDummySchemeProvider(ctx)
+	} else {
+		schemeProvider, err = scheme.NewSchemeProvider(ctx, configInstance.Scheme)
+	}
+	if err != nil {
+		xlog.Error(ctx, "Error init SchemeProvider", zap.Error(err))
+		os.Exit(1)
+	}
+	defer func() {
+		if err := schemeProvider.Finish(ctx); err != nil {
+			xlog.Error(ctx, "Error finish scheme provider", zap.Error(err))
+		}
+	}()
+	xlog.Info(ctx, "Initialized SchemeProvider")
+
 	metrics.InitializeMetricsRegistry(ctx, &wg, &configInstance.MetricsServer, clockwork.NewRealClock())
 	xlog.Info(ctx, "Initialized metrics registry")
 	audit.EventsDestination = configInstance.Audit.EventsDestination
@@ -168,6 +187,7 @@ func main() {
 		s3Connector,
 		authProvider,
 		kmsProvider,
+		schemeProvider,
 		*configInstance,
 	).Register(server)
 	operation.NewOperationService(dbConnector, authProvider).Register(server)

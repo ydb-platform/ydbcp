@@ -170,6 +170,7 @@ type Config struct {
 	S3                 S3Config                 `yaml:"s3"`
 	Auth               PluginConfig             `yaml:"auth"`
 	KMS                PluginConfig             `yaml:"kms"`
+	Scheme             PluginConfig             `yaml:"scheme"`
 	GRPCServer         GRPCServerConfig         `yaml:"grpc_server"`
 	MetricsServer      MetricsServerConfig      `yaml:"metrics_server"`
 	OperationProcessor OperationProcessorConfig `yaml:"operation_processor"`

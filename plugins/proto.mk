@@ -27,4 +27,5 @@ $(PROTOC_GEN_GO_GRPC):
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 
 %.pb.go: %.proto | $(PROTOC_GEN_GO) $(PROTOC) $(PROTOC_GEN_GO_GRPC)
-	$(PROTOC) -I=. --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative $<
+	$(PROTOC) -I=. --plugin=protoc-gen-go=$(PROTOC_GEN_GO) --plugin=protoc-gen-go-grpc=$(PROTOC_GEN_GO_GRPC) \
+		--go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative $<
